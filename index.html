@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Focus Flow | Vibe-Code</title>
+  <style>
+    :root {
+      --bg: #05060a;
+      --glass: rgba(255, 255, 255, 0.06);
+      --panel: rgba(255, 255, 255, 0.04);
+      --stroke: rgba(255, 255, 255, 0.12);
+      --accent: #5ef5c9;
+      --accent-2: #7f9bff;
+      --text: #f2f5ff;
+      --muted: #9ba5b5;
+      --shadow: 0 25px 80px rgba(0, 0, 0, 0.5);
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 20%, rgba(94, 245, 201, 0.08), transparent 25%),
+        radial-gradient(circle at 80% 10%, rgba(127, 155, 255, 0.12), transparent 35%),
+        radial-gradient(circle at 60% 70%, rgba(255, 255, 255, 0.05), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+      overflow: hidden;
+    }
+    .glow {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 60%, rgba(94, 245, 201, 0.08), transparent 40%);
+      filter: blur(40px);
+      opacity: 0.7;
+    }
+    .shell {
+      position: relative;
+      width: min(1100px, 100%);
+      background: var(--glass);
+      border: 1px solid var(--stroke);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      padding: 28px;
+      z-index: 1;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .title {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .title h1 {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 36px);
+      letter-spacing: -0.02em;
+    }
+    .title p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .pill {
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--muted);
+      font-size: 13px;
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      background: var(--panel);
+      margin-bottom: 16px;
+    }
+    .status .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--muted);
+      box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.02);
+    }
+    .status.ready .dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(94, 245, 201, 0.1);
+    }
+    .status-text {
+      flex: 1;
+      color: var(--text);
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      border-radius: 18px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .panel h3 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0.01em;
+    }
+    .panel p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button {
+      border: 1px solid var(--stroke);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 12px 16px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: 0.2s ease;
+      min-width: 120px;
+    }
+    button:hover:not(:disabled) {
+      border-color: rgba(94, 245, 201, 0.8);
+      box-shadow: 0 8px 30px rgba(94, 245, 201, 0.15);
+      transform: translateY(-1px);
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    button.primary {
+      background: linear-gradient(120deg, rgba(94, 245, 201, 0.25), rgba(127, 155, 255, 0.25));
+      border-color: rgba(94, 245, 201, 0.8);
+      color: #041410;
+      font-weight: 700;
+      box-shadow: 0 10px 40px rgba(94, 245, 201, 0.35);
+    }
+    button.primary:disabled {
+      color: rgba(255, 255, 255, 0.7);
+      box-shadow: none;
+    }
+    button.flat {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    button.active {
+      border-color: rgba(127, 155, 255, 0.8);
+      box-shadow: 0 10px 40px rgba(127, 155, 255, 0.25);
+      background: linear-gradient(140deg, rgba(127, 155, 255, 0.35), rgba(94, 245, 201, 0.18));
+    }
+    .slider {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slider label {
+      font-weight: 600;
+      display: flex;
+      justify-content: space-between;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .slider small {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 8px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.08);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(140deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 24px rgba(127, 155, 255, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(140deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 24px rgba(127, 155, 255, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+    }
+    .master-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .hint {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 4px;
+    }
+    @media (max-width: 720px) {
+      button {
+        width: 100%;
+      }
+      .status {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="glow"></div>
+  <main class="shell">
+    <header>
+      <div class="title">
+        <h1>Focus Flow</h1>
+        <p>Layered ambience + synced stems for deep work.</p>
+      </div>
+      <div class="pill">Vibe-Code · Ambient Mixer</div>
+    </header>
+    <div class="status" id="statusBar">
+      <div class="dot"></div>
+      <div class="status-text" id="statusText">Tap Enter to initialize audio.</div>
+      <div class="pill" id="loadingBadge">Idle</div>
+    </div>
+    <div class="panel">
+      <h3>Session</h3>
+      <p>Initialize the audio engine, load sounds, then control every layer together.</p>
+      <div class="master-row">
+        <button class="primary" id="enterBtn">Enter Session</button>
+        <button id="masterPlay" disabled>Play All</button>
+        <button class="flat" id="masterStop" disabled>Stop</button>
+      </div>
+      <div class="hint">Loading must complete before playback is available. Autoplay-safe: audio activates only after your click.</div>
+    </div>
+    <div class="grid" style="margin-top: 14px;">
+      <section class="panel">
+        <h3>The Atmosphere</h3>
+        <p>Pick one backdrop. Swap vibes seamlessly.</p>
+        <div class="btn-row">
+          <button data-bg="rain">Rain</button>
+          <button data-bg="cafe">Cafe</button>
+          <button data-bg="starship">Starship</button>
+        </div>
+        <div class="slider">
+          <label for="bgVolume">Atmosphere Volume <small id="bgVolumeVal">70%</small></label>
+          <input type="range" id="bgVolume" min="0" max="1" step="0.01" value="0.7" />
+        </div>
+      </section>
+      <section class="panel">
+        <h3>The Music</h3>
+        <p>Two locked stems (melody + rhythm) respond to tempo, complexity, and focus shaping.</p>
+        <div class="slider">
+          <label for="tempo">Tempo <small id="tempoVal">1.00x</small></label>
+          <input type="range" id="tempo" min="0.8" max="1.1" step="0.01" value="1" />
+        </div>
+        <div class="slider">
+          <label for="complexity">Complexity <small id="complexityVal">50%</small></label>
+          <input type="range" id="complexity" min="0" max="1" step="0.01" value="0.5" />
+        </div>
+        <div class="slider">
+          <label for="focus">Focus Filter <small id="focusVal">Open</small></label>
+          <input type="range" id="focus" min="0" max="1" step="0.01" value="0" />
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    const SOUND_URLS = {
+      background: {
+        rain: 'https://cdn.pixabay.com/download/audio/2022/05/14/audio_8e7ae99a1e.mp3?filename=rain-and-thunder-ambient-11044.mp3',
+        cafe: 'https://cdn.pixabay.com/download/audio/2021/08/08/audio_a576a5b81f.mp3?filename=coffee-shop-ambience-5144.mp3',
+        starship: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_d25bbd0230.mp3?filename=spaceship-ambience-10562.mp3'
+      },
+      melody: 'https://cdn.pixabay.com/download/audio/2022/07/26/audio_6416d18d4d.mp3?filename=ambient-piano-and-pad-115955.mp3',
+      rhythm: 'https://cdn.pixabay.com/download/audio/2022/03/08/audio_352a9c2af7.mp3?filename=lofi-chill-medium-112191.mp3'
+    };
+    class AudioManager {
+      constructor(urls) {
+        this.urls = urls;
+        this.audioCtx = null;
+        this.masterGain = null;
+        this.backgroundGain = null;
+        this.melodyGain = null;
+        this.rhythmGain = null;
+        this.filter = null;
+        this.backgroundBuffers = {};
+        this.musicBuffers = { melody: null, rhythm: null };
+        this.backgroundSource = null;
+        this.melodySource = null;
+        this.rhythmSource = null;
+        this.musicStartTime = 0;
+        this.musicOffset = 0;
+        this.isReady = false;
+        this.isPlaying = false;
+        this.tempo = 1;
+        this.selectedBackground = null;
+      }
+      async init() {
+        if (!this.audioCtx) {
+          this.audioCtx = new AudioContext();
+          this.masterGain = this.audioCtx.createGain();
+          this.backgroundGain = this.audioCtx.createGain();
+          this.melodyGain = this.audioCtx.createGain();
+          this.rhythmGain = this.audioCtx.createGain();
+          this.filter = this.audioCtx.createBiquadFilter();
+          this.filter.type = 'lowpass';
+          this.filter.frequency.value = 12000;
+          this.backgroundGain.connect(this.masterGain);
+          this.melodyGain.connect(this.filter);
+          this.rhythmGain.connect(this.filter);
+          this.filter.connect(this.masterGain);
+          this.masterGain.connect(this.audioCtx.destination);
+        }
+        await this.audioCtx.resume();
+        await this.loadAllBuffers();
+        this.isReady = true;
+      }
+      async loadAllBuffers() {
+        const backgroundKeys = Object.keys(this.urls.background);
+        const backgroundPromises = backgroundKeys.map(async (key) => {
+          this.backgroundBuffers[key] = await this.loadBuffer(this.urls.background[key]);
+        });
+        const [melody, rhythm] = await Promise.all([
+          this.loadBuffer(this.urls.melody),
+          this.loadBuffer(this.urls.rhythm),
+          ...backgroundPromises
+        ]);
+        this.musicBuffers.melody = melody;
+        this.musicBuffers.rhythm = rhythm;
+      }
+      async loadBuffer(url) {
+        const response = await fetch(url);
+        const data = await response.arrayBuffer();
+        return new Promise((resolve, reject) => {
+          this.audioCtx.decodeAudioData(data, resolve, reject);
+        });
+      }
+      async ensureRunning() {
+        if (this.audioCtx && this.audioCtx.state === 'suspended') {
+          await this.audioCtx.resume();
+        }
+      }
+      setMasterVolume(value) {
+        if (this.masterGain) this.masterGain.gain.value = value;
+      }
+      setBackgroundVolume(value) {
+        if (this.backgroundGain) this.backgroundGain.gain.value = value;
+      }
+      setTempo(value) {
+        this.tempo = value;
+        if (this.melodySource) this.melodySource.playbackRate.value = value;
+        if (this.rhythmSource) this.rhythmSource.playbackRate.value = value;
+      }
+      setComplexity(value) {
+        if (this.rhythmGain) this.rhythmGain.gain.value = value;
+        if (this.melodyGain) this.melodyGain.gain.value = 1;
+      }
+      setFocus(value) {
+        if (!this.filter) return;
+        const minFreq = 250;
+        const maxFreq = 14000;
+        const freq = maxFreq - value * (maxFreq - minFreq);
+        this.filter.frequency.setTargetAtTime(freq, this.audioCtx.currentTime, 0.05);
+      }
+      async selectBackground(key) {
+        this.selectedBackground = key;
+        if (this.isPlaying) {
+          await this.startBackground();
+        }
+      }
+      async startBackground() {
+        if (!this.selectedBackground || !this.backgroundBuffers[this.selectedBackground]) return;
+        if (this.backgroundSource) {
+          try { this.backgroundSource.stop(); } catch (_) {}
+        }
+        const source = this.audioCtx.createBufferSource();
+        source.buffer = this.backgroundBuffers[this.selectedBackground];
+        source.loop = true;
+        source.connect(this.backgroundGain);
+        source.start(0);
+        this.backgroundSource = source;
+      }
+      stopBackground() {
+        if (this.backgroundSource) {
+          try { this.backgroundSource.stop(); } catch (_) {}
+          this.backgroundSource.disconnect();
+        }
+        this.backgroundSource = null;
+      }
+      createMusicSources(offset = 0) {
+        if (!this.musicBuffers.melody || !this.musicBuffers.rhythm) return;
+        this.melodySource = this.audioCtx.createBufferSource();
+        this.rhythmSource = this.audioCtx.createBufferSource();
+        this.melodySource.buffer = this.musicBuffers.melody;
+        this.rhythmSource.buffer = this.musicBuffers.rhythm;
+        this.melodySource.loop = true;
+        this.rhythmSource.loop = true;
+        this.melodySource.playbackRate.value = this.tempo;
+        this.rhythmSource.playbackRate.value = this.tempo;
+        this.melodySource.connect(this.melodyGain);
+        this.rhythmSource.connect(this.rhythmGain);
+        this.melodySource.start(0, offset);
+        this.rhythmSource.start(0, offset);
+      }
+      playMusic() {
+        const startOffset = Math.max(0, this.musicOffset || 0);
+        this.createMusicSources(startOffset);
+        this.musicStartTime = this.audioCtx.currentTime - startOffset;
+        this.musicOffset = 0;
+      }
+      pauseMusic() {
+        if (!this.melodySource || !this.rhythmSource) return;
+        this.musicOffset = this.audioCtx.currentTime - this.musicStartTime;
+        try { this.melodySource.stop(); this.rhythmSource.stop(); } catch (_) {}
+        this.melodySource.disconnect();
+        this.rhythmSource.disconnect();
+        this.melodySource = null;
+        this.rhythmSource = null;
+      }
+      stopMusic() {
+        this.musicOffset = 0;
+        this.musicStartTime = this.audioCtx.currentTime;
+        if (this.melodySource) {
+          try { this.melodySource.stop(); } catch (_) {}
+          this.melodySource.disconnect();
+          this.melodySource = null;
+        }
+        if (this.rhythmSource) {
+          try { this.rhythmSource.stop(); } catch (_) {}
+          this.rhythmSource.disconnect();
+          this.rhythmSource = null;
+        }
+      }
+      async playAll() {
+        if (!this.isReady) return;
+        await this.ensureRunning();
+        this.stopMusic();
+        this.playMusic();
+        await this.startBackground();
+        this.isPlaying = true;
+      }
+      stopAll() {
+        this.stopMusic();
+        this.stopBackground();
+        this.isPlaying = false;
+      }
+    }
+    const manager = new AudioManager(SOUND_URLS);
+    const statusBar = document.getElementById('statusBar');
+    const statusText = document.getElementById('statusText');
+    const loadingBadge = document.getElementById('loadingBadge');
+    const enterBtn = document.getElementById('enterBtn');
+    const masterPlay = document.getElementById('masterPlay');
+    const masterStop = document.getElementById('masterStop');
+    const bgButtons = Array.from(document.querySelectorAll('[data-bg]'));
+    const bgVolume = document.getElementById('bgVolume');
+    const bgVolumeVal = document.getElementById('bgVolumeVal');
+    const tempo = document.getElementById('tempo');
+    const tempoVal = document.getElementById('tempoVal');
+    const complexity = document.getElementById('complexity');
+    const complexityVal = document.getElementById('complexityVal');
+    const focus = document.getElementById('focus');
+    const focusVal = document.getElementById('focusVal');
+    const setStatus = (text, ready = false) => {
+      statusText.textContent = text;
+      statusBar.classList.toggle('ready', ready);
+      loadingBadge.textContent = ready ? 'Ready' : 'Loading…';
+    };
+    const setLoading = (state) => {
+      enterBtn.disabled = state;
+      loadingBadge.textContent = state ? 'Loading…' : 'Idle';
+    };
+    const updateBgButtons = (activeKey) => {
+      bgButtons.forEach((btn) => {
+        const isActive = btn.dataset.bg === activeKey;
+        btn.classList.toggle('active', isActive);
+      });
+    };
+    const initControls = () => {
+      manager.setBackgroundVolume(parseFloat(bgVolume.value));
+      manager.setTempo(parseFloat(tempo.value));
+      manager.setComplexity(parseFloat(complexity.value));
+      manager.setFocus(parseFloat(focus.value));
+    };
+    enterBtn.addEventListener('click', async () => {
+      setLoading(true);
+      setStatus('Loading sounds…', false);
+      try {
+        await manager.init();
+        initControls();
+        setStatus('Loaded. Choose a background and hit Play.', true);
+        masterPlay.disabled = false;
+        masterStop.disabled = false;
+        enterBtn.textContent = 'Re-Enter';
+      } catch (err) {
+        console.error(err);
+        setStatus('Loading failed. Check your connection and retry.', false);
+      } finally {
+        setLoading(false);
+      }
+    });
+    masterPlay.addEventListener('click', async () => {
+      await manager.playAll();
+      setStatus('Playing. Adjust sliders to sculpt the vibe.', true);
+    });
+    masterStop.addEventListener('click', () => {
+      manager.stopAll();
+      setStatus('Stopped. Press Play to resume.', true);
+    });
+    bgButtons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!manager.isReady) return;
+        const key = btn.dataset.bg;
+        updateBgButtons(key);
+        await manager.selectBackground(key);
+        setStatus(`Background: ${btn.textContent}`, true);
+      });
+    });
+    bgVolume.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      bgVolumeVal.textContent = `${Math.round(value * 100)}%`;
+      manager.setBackgroundVolume(value);
+    });
+    tempo.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      tempoVal.textContent = `${value.toFixed(2)}x`;
+      manager.setTempo(value);
+    });
+    complexity.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      complexityVal.textContent = `${Math.round(value * 100)}%`;
+      manager.setComplexity(value);
+    });
+    focus.addEventListener('input', (e) => {
+      const value = parseFloat(e.target.value);
+      const min = 250;
+      const max = 14000;
+      const freq = Math.round(max - value * (max - min));
+      focusVal.textContent = `${freq} Hz cutoff`;
+      manager.setFocus(value);
+    });
+    // Initialize displayed values
+    bgVolumeVal.textContent = `${Math.round(parseFloat(bgVolume.value) * 100)}%`;
+    tempoVal.textContent = `${parseFloat(tempo.value).toFixed(2)}x`;
+    complexityVal.textContent = `${Math.round(parseFloat(complexity.value) * 100)}%`;
+    focusVal.textContent = 'Open';
+  </script>
+</body>
+</html>
