@@ -310,9 +310,9 @@
   <script>
     const SOUND_URLS = {
       background: {
-        rain: 'https://cdn.pixabay.com/download/audio/2022/05/14/audio_8e7ae99a1e.mp3?filename=rain-and-thunder-ambient-11044.mp3',
-        cafe: 'https://cdn.pixabay.com/download/audio/2021/08/08/audio_a576a5b81f.mp3?filename=coffee-shop-ambience-5144.mp3',
-        starship: 'https://cdn.pixabay.com/download/audio/2022/03/15/audio_d25bbd0230.mp3?filename=spaceship-ambience-10562.mp3'
+        rain: './audio/ambiance/rain.mp3',
+        cafe: './audio/ambiance/cafe.mp3',
+        starship: './audio/ambiance/startship.mp3' // note: provided file name uses 'startship'
       },
       melody: 'https://cdn.pixabay.com/download/audio/2022/07/26/audio_6416d18d4d.mp3?filename=ambient-piano-and-pad-115955.mp3',
       rhythm: 'https://cdn.pixabay.com/download/audio/2022/03/08/audio_352a9c2af7.mp3?filename=lofi-chill-medium-112191.mp3'
@@ -337,6 +337,7 @@
         this.isPlaying = false;
         this.tempo = 1;
         this.selectedBackground = null;
+        this.fallbackUsed = false;
       }
       async init() {
         if (!this.audioCtx) {
@@ -361,22 +362,77 @@
       async loadAllBuffers() {
         const backgroundKeys = Object.keys(this.urls.background);
         const backgroundPromises = backgroundKeys.map(async (key) => {
-          this.backgroundBuffers[key] = await this.loadBuffer(this.urls.background[key]);
+          this.backgroundBuffers[key] = await this.loadBuffer(this.urls.background[key], 'background', key);
         });
         const [melody, rhythm] = await Promise.all([
-          this.loadBuffer(this.urls.melody),
-          this.loadBuffer(this.urls.rhythm),
+          this.loadBuffer(this.urls.melody, 'melody'),
+          this.loadBuffer(this.urls.rhythm, 'rhythm'),
           ...backgroundPromises
         ]);
         this.musicBuffers.melody = melody;
         this.musicBuffers.rhythm = rhythm;
       }
-      async loadBuffer(url) {
-        const response = await fetch(url);
-        const data = await response.arrayBuffer();
-        return new Promise((resolve, reject) => {
-          this.audioCtx.decodeAudioData(data, resolve, reject);
-        });
+      async loadBuffer(url, type, key) {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const data = await response.arrayBuffer();
+          return await new Promise((resolve, reject) => {
+            this.audioCtx.decodeAudioData(data, resolve, reject);
+          });
+        } catch (err) {
+          console.warn(`Falling back for ${type || 'buffer'} ${key || ''}`, err);
+          this.fallbackUsed = true;
+          return this.generateFallback(type, key);
+        }
+      }
+      generateFallback(type, key) {
+        if (type === 'background') {
+          return this.createNoiseBuffer(10);
+        }
+        if (type === 'melody') {
+          return this.createToneBuffer(432, 12);
+        }
+        if (type === 'rhythm') {
+          return this.createPercussiveBuffer(12);
+        }
+        return this.createNoiseBuffer(8);
+      }
+      createNoiseBuffer(seconds = 8) {
+        const sr = this.audioCtx.sampleRate;
+        const frameCount = Math.floor(sr * seconds);
+        const buffer = this.audioCtx.createBuffer(1, frameCount, sr);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < frameCount; i++) {
+          const white = Math.random() * 2 - 1;
+          data[i] = white * 0.2;
+        }
+        return buffer;
+      }
+      createToneBuffer(frequency = 440, seconds = 8) {
+        const sr = this.audioCtx.sampleRate;
+        const frameCount = Math.floor(sr * seconds);
+        const buffer = this.audioCtx.createBuffer(1, frameCount, sr);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < frameCount; i++) {
+          const env = Math.max(0, 1 - i / frameCount);
+          data[i] = Math.sin((2 * Math.PI * frequency * i) / sr) * 0.15 * env;
+        }
+        return buffer;
+      }
+      createPercussiveBuffer(seconds = 8) {
+        const sr = this.audioCtx.sampleRate;
+        const frameCount = Math.floor(sr * seconds);
+        const buffer = this.audioCtx.createBuffer(1, frameCount, sr);
+        const data = buffer.getChannelData(0);
+        const beat = 0.7; // seconds between hits
+        for (let i = 0; i < frameCount; i++) {
+          const time = i / sr;
+          const within = time % beat;
+          const hit = within < 0.08 ? Math.exp(-within * 30) : 0;
+          data[i] = hit * 0.5;
+        }
+        return buffer;
       }
       async ensureRunning() {
         if (this.audioCtx && this.audioCtx.state === 'suspended') {
@@ -507,7 +563,11 @@
     const setStatus = (text, ready = false) => {
       statusText.textContent = text;
       statusBar.classList.toggle('ready', ready);
-      loadingBadge.textContent = ready ? 'Ready' : 'Loading…';
+      if (manager.fallbackUsed) {
+        loadingBadge.textContent = ready ? 'Ready · Fallback audio' : 'Fallback…';
+      } else {
+        loadingBadge.textContent = ready ? 'Ready' : 'Loading…';
+      }
     };
     const setLoading = (state) => {
       enterBtn.disabled = state;
@@ -531,7 +591,7 @@
       try {
         await manager.init();
         initControls();
-        setStatus('Loaded. Choose a background and hit Play.', true);
+        setStatus(manager.fallbackUsed ? 'Loaded with offline tones. Choose a background and hit Play.' : 'Loaded. Choose a background and hit Play.', true);
         masterPlay.disabled = false;
         masterStop.disabled = false;
         enterBtn.textContent = 'Re-Enter';
