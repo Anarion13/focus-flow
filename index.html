@@ -308,14 +308,20 @@
     </div>
   </main>
   <script>
+    const resolveAsset = (path) => {
+      if (path.startsWith('@audio/')) {
+        return `./audio/${path.slice('@audio/'.length)}`;
+      }
+      return path;
+    };
     const SOUND_URLS = {
       background: {
         rain: './audio/ambiance/rain.mp3',
         cafe: './audio/ambiance/cafe.mp3',
         starship: './audio/ambiance/startship.mp3' // note: provided file name uses 'startship'
       },
-      melody: 'https://cdn.pixabay.com/download/audio/2022/07/26/audio_6416d18d4d.mp3?filename=ambient-piano-and-pad-115955.mp3',
-      rhythm: 'https://cdn.pixabay.com/download/audio/2022/03/08/audio_352a9c2af7.mp3?filename=lofi-chill-medium-112191.mp3'
+      melody: resolveAsset('@audio/melody/flying.mp3'),
+      rhythm: resolveAsset('@audio/drums/lofi-drums-foley.mp3')
     };
     class AudioManager {
       constructor(urls) {
